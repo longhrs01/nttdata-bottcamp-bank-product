@@ -1,0 +1,561 @@
+openapi: 3.0.3
+
+info:
+  title: Bank Product API
+  description: API for managing bank accounts, credit products, balances and product movements.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8082
+    description: Local development server
+
+tags:
+  - name: Products
+    description: Operations for bank products
+  - name: Operations
+    description: Deposits, withdrawals, credit payments and credit card consumptions
+  - name: Movements
+    description: Product movement queries
+
+paths:
+
+  /api/v1/products:
+    post:
+      tags: [Products]
+      summary: Create a bank product
+      description: Validates the client against bank-client before creating the product.
+      operationId: createBankProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBankProductRequest'
+            examples:
+              savingsAccount:
+                summary: Personal savings account
+                value:
+                  clientId: 68743de0c8315a79eb853f02
+                  clientType: PERSONAL
+                  productType: SAVINGS_ACCOUNT
+                  initialBalance: 100.00
+                  creditLimit: null
+                  holders: []
+                  authorizedSigners: []
+              businessCurrentAccount:
+                summary: Business current account
+                value:
+                  clientId: 68743de0c8315a79eb853f03
+                  clientType: BUSINESS
+                  productType: CURRENT_ACCOUNT
+                  initialBalance: 5000.00
+                  creditLimit: null
+                  holders:
+                    - 68743de0c8315a79eb853f03
+                  authorizedSigners:
+                    - 68743de0c8315a79eb853f04
+              personalCreditCard:
+                summary: Personal credit card
+                value:
+                  clientId: 68743de0c8315a79eb853f02
+                  clientType: PERSONAL
+                  productType: PERSONAL_CREDIT_CARD
+                  initialBalance: 0.00
+                  creditLimit: 3000.00
+                  holders: []
+                  authorizedSigners: []
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankProductResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      tags: [Products]
+      summary: Retrieve all products
+      operationId: findAllBankProducts
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BankProductResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}:
+    get:
+      tags: [Products]
+      summary: Retrieve a product by ID
+      operationId: findBankProductById
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Product retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankProductResponse'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      tags: [Products]
+      summary: Update a product
+      operationId: updateBankProduct
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBankProductRequest'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankProductResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags: [Products]
+      summary: Delete a product
+      operationId: deleteBankProduct
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '204':
+          description: Product deleted successfully
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/client/{clientId}:
+    get:
+      tags: [Products]
+      summary: Retrieve products by client ID
+      operationId: findBankProductsByClientId
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          description: MongoDB client identifier
+          schema:
+            type: string
+          example: 68743de0c8315a79eb853f02
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BankProductResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}/deposits:
+    post:
+      tags: [Operations]
+      summary: Deposit money into a bank account
+      description: Savings accounts allow up to 5 monthly movements. Fixed-term accounts allow movements only after 360 days.
+      operationId: deposit
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        $ref: '#/components/requestBodies/BankOperation'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovementCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}/withdrawals:
+    post:
+      tags: [Operations]
+      summary: Withdraw money from a bank account
+      operationId: withdraw
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        $ref: '#/components/requestBodies/BankOperation'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovementCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}/credit-payments:
+    post:
+      tags: [Operations]
+      summary: Pay a credit product
+      operationId: payCredit
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        $ref: '#/components/requestBodies/BankOperation'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovementCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}/credit-card-consumptions:
+    post:
+      tags: [Operations]
+      summary: Register a credit card consumption
+      operationId: consumeCreditCard
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        $ref: '#/components/requestBodies/BankOperation'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovementCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}/balance:
+    get:
+      tags: [Products]
+      summary: Retrieve product balance
+      operationId: getProductBalance
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Product balance retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductBalanceResponse'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/{id}/movements:
+    get:
+      tags: [Movements]
+      summary: Retrieve movements for a product
+      operationId: findProductMovements
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Product movements retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BankMovementResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+
+  parameters:
+    ProductId:
+      name: id
+      in: path
+      required: true
+      description: MongoDB product identifier
+      schema:
+        type: string
+      example: 68743de0c8315a79eb853f10
+
+  requestBodies:
+    BankOperation:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BankOperationRequest'
+          example:
+            amount: 100.00
+
+  schemas:
+
+    ClientType:
+      type: string
+      enum: [PERSONAL, BUSINESS]
+
+    ProductType:
+      type: string
+      enum:
+        - SAVINGS_ACCOUNT
+        - CURRENT_ACCOUNT
+        - FIXED_TERM_ACCOUNT
+        - PERSONAL_CREDIT
+        - BUSINESS_CREDIT
+        - PERSONAL_CREDIT_CARD
+        - BUSINESS_CREDIT_CARD
+
+    MovementType:
+      type: string
+      enum: [DEPOSIT, WITHDRAWAL, CREDIT_PAYMENT, CREDIT_CARD_CONSUMPTION]
+
+    CreateBankProductRequest:
+      type: object
+      required: [clientId, clientType, productType, initialBalance]
+      properties:
+        clientId:
+          type: string
+          minLength: 1
+          example: 68743de0c8315a79eb853f02
+        clientType:
+          $ref: '#/components/schemas/ClientType'
+        productType:
+          $ref: '#/components/schemas/ProductType'
+        initialBalance:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 100.00
+        creditLimit:
+          type: number
+          format: decimal
+          minimum: 0.01
+          nullable: true
+          example: 3000.00
+        holders:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        authorizedSigners:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      description: |
+        Business rules:
+        * Personal clients cannot acquire business products.
+        * Business clients can only have current accounts, business credits or business credit cards.
+        * Credit products require a positive creditLimit and initialBalance equal to zero.
+        * Bank accounts require a non-negative initialBalance and must not provide creditLimit.
+        * Business bank accounts must have at least one holder.
+        * Holders and authorized signers are only allowed for business bank accounts.
+
+    UpdateBankProductRequest:
+      type: object
+      properties:
+        balance:
+          type: number
+          format: decimal
+          minimum: 0
+          nullable: true
+        creditLimit:
+          type: number
+          format: decimal
+          minimum: 0.01
+          nullable: true
+        holders:
+          type: array
+          nullable: true
+          items:
+            type: string
+        authorizedSigners:
+          type: array
+          nullable: true
+          items:
+            type: string
+        active:
+          type: boolean
+          nullable: true
+
+    BankOperationRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          example: 100.00
+
+    BankProductResponse:
+      type: object
+      required: [id, clientId, clientType, productType, accountNumber, balance, active, createdAt]
+      properties:
+        id:
+          type: string
+          example: 68743de0c8315a79eb853f10
+        clientId:
+          type: string
+          example: 68743de0c8315a79eb853f02
+        clientType:
+          $ref: '#/components/schemas/ClientType'
+        productType:
+          $ref: '#/components/schemas/ProductType'
+        accountNumber:
+          type: string
+          example: "1000000001"
+        balance:
+          type: number
+          format: decimal
+          example: 100.00
+        creditLimit:
+          type: number
+          format: decimal
+          nullable: true
+          example: 3000.00
+        holders:
+          type: array
+          items:
+            type: string
+        authorizedSigners:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-07-18T18:30:00"
+
+    BankMovementResponse:
+      type: object
+      required: [id, productId, movementType, amount, balanceAfterMovement, createdAt]
+      properties:
+        id:
+          type: string
+          example: 68743de0c8315a79eb853f20
+        productId:
+          type: string
+          example: 68743de0c8315a79eb853f10
+        movementType:
+          $ref: '#/components/schemas/MovementType'
+        amount:
+          type: number
+          format: decimal
+          example: 100.00
+        balanceAfterMovement:
+          type: number
+          format: decimal
+          example: 200.00
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-07-18T18:35:00"
+
+    ProductBalanceResponse:
+      type: object
+      required: [productId, balance, availableBalance]
+      properties:
+        productId:
+          type: string
+          example: 68743de0c8315a79eb853f10
+        balance:
+          type: number
+          format: decimal
+          example: 500.00
+        availableBalance:
+          type: number
+          format: decimal
+          example: 2500.00
+
+    ApiError:
+      type: object
+      required: [status, error, messages, timestamp]
+      properties:
+        status:
+          type: integer
+          format: int32
+          example: 400
+        error:
+          type: string
+          example: Bad Request
+        messages:
+          type: array
+          items:
+            type: string
+          example:
+            - Savings account monthly movement limit exceeded
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-07-18T18:40:00"
+
+  responses:
+
+    MovementCreated:
+      description: Movement registered successfully
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BankMovementResponse'
+
+    BadRequest:
+      description: Validation or business rule error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
+    ProductNotFound:
+      description: Product was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            status: 404
+            error: Not Found
+            messages:
+              - Product not found with id: 68743de0c8315a79eb853f10
+            timestamp: "2026-07-18T18:40:00"
+
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            status: 500
+            error: Internal Server Error
+            messages:
+              - An unexpected error occurred
+            timestamp: "2026-07-18T18:40:00"
