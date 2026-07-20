@@ -2,7 +2,7 @@ openapi: 3.0.3
 
 info:
   title: Bank Product API
-  description: API for managing bank accounts, credit products, balances and product movements.
+  description: API for managing bank products, operations, policies, balances, movements and reports.
   version: 1.0.0
 
 servers:
@@ -11,17 +11,21 @@ servers:
 
 tags:
   - name: Products
-    description: Operations for bank products
+    description: Bank product management
   - name: Operations
     description: Deposits, withdrawals, credit payments and credit card consumptions
   - name: Movements
     description: Product movement queries
+  - name: Policies
+    description: Product policy configuration
+  - name: Reports
+    description: Product movement reports
 
 paths:
-
   /api/v1/products:
     post:
-      tags: [Products]
+      tags:
+        - Products
       summary: Create a bank product
       description: Validates the client against bank-client before creating the product.
       operationId: createBankProduct
@@ -39,9 +43,6 @@ paths:
                   clientType: PERSONAL
                   productType: SAVINGS_ACCOUNT
                   initialBalance: 100.00
-                  creditLimit: null
-                  holders: []
-                  authorizedSigners: []
               businessCurrentAccount:
                 summary: Business current account
                 value:
@@ -49,7 +50,6 @@ paths:
                   clientType: BUSINESS
                   productType: CURRENT_ACCOUNT
                   initialBalance: 5000.00
-                  creditLimit: null
                   holders:
                     - 68743de0c8315a79eb853f03
                   authorizedSigners:
@@ -62,8 +62,6 @@ paths:
                   productType: PERSONAL_CREDIT_CARD
                   initialBalance: 0.00
                   creditLimit: 3000.00
-                  holders: []
-                  authorizedSigners: []
       responses:
         '201':
           description: Product created successfully
@@ -77,7 +75,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
 
     get:
-      tags: [Products]
+      tags:
+        - Products
       summary: Retrieve all products
       operationId: findAllBankProducts
       responses:
@@ -94,7 +93,8 @@ paths:
 
   /api/v1/products/{id}:
     get:
-      tags: [Products]
+      tags:
+        - Products
       summary: Retrieve a product by ID
       operationId: findBankProductById
       parameters:
@@ -106,13 +106,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BankProductResponse'
-        '404':
-          $ref: '#/components/responses/ProductNotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
     put:
-      tags: [Products]
+      tags:
+        - Products
       summary: Update a product
       operationId: updateBankProduct
       parameters:
@@ -138,7 +137,8 @@ paths:
           $ref: '#/components/responses/InternalServerError'
 
     delete:
-      tags: [Products]
+      tags:
+        - Products
       summary: Delete a product
       operationId: deleteBankProduct
       parameters:
@@ -153,7 +153,8 @@ paths:
 
   /api/v1/products/client/{clientId}:
     get:
-      tags: [Products]
+      tags:
+        - Products
       summary: Retrieve products by client ID
       operationId: findBankProductsByClientId
       parameters:
@@ -178,9 +179,9 @@ paths:
 
   /api/v1/products/{id}/deposits:
     post:
-      tags: [Operations]
+      tags:
+        - Operations
       summary: Deposit money into a bank account
-      description: Savings accounts allow up to 5 monthly movements. Fixed-term accounts allow movements only after 360 days.
       operationId: deposit
       parameters:
         - $ref: '#/components/parameters/ProductId'
@@ -188,7 +189,7 @@ paths:
         $ref: '#/components/requestBodies/BankOperation'
       responses:
         '200':
-          $ref: '#/components/responses/MovementCreated'
+          $ref: '#/components/responses/MovementRegistered'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -198,7 +199,8 @@ paths:
 
   /api/v1/products/{id}/withdrawals:
     post:
-      tags: [Operations]
+      tags:
+        - Operations
       summary: Withdraw money from a bank account
       operationId: withdraw
       parameters:
@@ -207,7 +209,7 @@ paths:
         $ref: '#/components/requestBodies/BankOperation'
       responses:
         '200':
-          $ref: '#/components/responses/MovementCreated'
+          $ref: '#/components/responses/MovementRegistered'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -217,7 +219,8 @@ paths:
 
   /api/v1/products/{id}/credit-payments:
     post:
-      tags: [Operations]
+      tags:
+        - Operations
       summary: Pay a credit product
       operationId: payCredit
       parameters:
@@ -226,7 +229,7 @@ paths:
         $ref: '#/components/requestBodies/BankOperation'
       responses:
         '200':
-          $ref: '#/components/responses/MovementCreated'
+          $ref: '#/components/responses/MovementRegistered'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -236,7 +239,8 @@ paths:
 
   /api/v1/products/{id}/credit-card-consumptions:
     post:
-      tags: [Operations]
+      tags:
+        - Operations
       summary: Register a credit card consumption
       operationId: consumeCreditCard
       parameters:
@@ -245,7 +249,7 @@ paths:
         $ref: '#/components/requestBodies/BankOperation'
       responses:
         '200':
-          $ref: '#/components/responses/MovementCreated'
+          $ref: '#/components/responses/MovementRegistered'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -255,7 +259,8 @@ paths:
 
   /api/v1/products/{id}/balance:
     get:
-      tags: [Products]
+      tags:
+        - Products
       summary: Retrieve product balance
       operationId: getProductBalance
       parameters:
@@ -274,7 +279,8 @@ paths:
 
   /api/v1/products/{id}/movements:
     get:
-      tags: [Movements]
+      tags:
+        - Movements
       summary: Retrieve movements for a product
       operationId: findProductMovements
       parameters:
@@ -291,8 +297,121 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-components:
+  /api/v1/products/{id}/credit-card/movements/latest:
+    get:
+      tags:
+        - Movements
+      summary: Retrieve the latest credit card movements
+      description: Returns the latest 10 movements for a credit card product.
+      operationId: findLatestCreditCardMovements
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Latest credit card movements retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: '#/components/schemas/BankMovementResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/ProductNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
+  /api/v1/products/transaction-policy:
+    put:
+      tags:
+        - Policies
+      summary: Configure transaction commission policy
+      operationId: configureTransactionPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionPolicyRequest'
+            example:
+              freeTransactionLimit: 5
+              commissionAmount: 2.50
+      responses:
+        '200':
+          description: Transaction policy configured successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPolicyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/vip-policy:
+    put:
+      tags:
+        - Policies
+      summary: Configure VIP client minimum average daily balance
+      operationId: configureVipPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VipPolicyRequest'
+            example:
+              minimumAverageDailyBalance: 1000.00
+      responses:
+        '200':
+          description: VIP policy configured successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VipPolicyResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/products/reports/summary:
+    get:
+      tags:
+        - Reports
+      summary: Summarize movements by product type
+      operationId: summarizeMovements
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Report start date and time
+          schema:
+            type: string
+            format: date-time
+          example: "2026-07-01T00:00:00"
+        - name: to
+          in: query
+          required: true
+          description: Report end date and time
+          schema:
+            type: string
+            format: date-time
+          example: "2026-07-31T23:59:59"
+      responses:
+        '200':
+          description: Movement summary retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductMovementSummaryResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
   parameters:
     ProductId:
       name: id
@@ -314,10 +433,13 @@ components:
             amount: 100.00
 
   schemas:
-
     ClientType:
       type: string
-      enum: [PERSONAL, BUSINESS]
+      enum:
+        - PERSONAL
+        - PERSONAL_VIP
+        - BUSINESS
+        - BUSINESS_PYME
 
     ProductType:
       type: string
@@ -332,11 +454,20 @@ components:
 
     MovementType:
       type: string
-      enum: [DEPOSIT, WITHDRAWAL, CREDIT_PAYMENT, CREDIT_CARD_CONSUMPTION]
+      enum:
+        - DEPOSIT
+        - WITHDRAWAL
+        - CREDIT_PAYMENT
+        - CREDIT_CARD_CONSUMPTION
+        - COMMISSION
 
     CreateBankProductRequest:
       type: object
-      required: [clientId, clientType, productType, initialBalance]
+      required:
+        - clientId
+        - clientType
+        - productType
+        - initialBalance
       properties:
         clientId:
           type: string
@@ -359,20 +490,23 @@ components:
           example: 3000.00
         holders:
           type: array
+          nullable: true
           items:
             type: string
             minLength: 1
         authorizedSigners:
           type: array
+          nullable: true
           items:
             type: string
             minLength: 1
       description: |
         Business rules:
-        * Personal clients cannot acquire business products.
         * Business clients can only have current accounts, business credits or business credit cards.
-        * Credit products require a positive creditLimit and initialBalance equal to zero.
-        * Bank accounts require a non-negative initialBalance and must not provide creditLimit.
+        * Personal clients cannot acquire business products.
+        * Credit products require a positive creditLimit.
+        * Non-credit products must not provide creditLimit.
+        * Initial balance must be zero for credit products.
         * Business bank accounts must have at least one holder.
         * Holders and authorized signers are only allowed for business bank accounts.
 
@@ -405,7 +539,8 @@ components:
 
     BankOperationRequest:
       type: object
-      required: [amount]
+      required:
+        - amount
       properties:
         amount:
           type: number
@@ -413,9 +548,46 @@ components:
           minimum: 0.01
           example: 100.00
 
+    TransactionPolicyRequest:
+      type: object
+      required:
+        - freeTransactionLimit
+        - commissionAmount
+      properties:
+        freeTransactionLimit:
+          type: integer
+          format: int32
+          minimum: 0
+          example: 5
+        commissionAmount:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 2.50
+
+    VipPolicyRequest:
+      type: object
+      required:
+        - minimumAverageDailyBalance
+      properties:
+        minimumAverageDailyBalance:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 1000.00
+
     BankProductResponse:
       type: object
-      required: [id, clientId, clientType, productType, accountNumber, balance, active, createdAt]
+      required:
+        - id
+        - clientId
+        - clientType
+        - productType
+        - accountNumber
+        - balance
+        - maintenanceCommissionEnabled
+        - active
+        - createdAt
       properties:
         id:
           type: string
@@ -447,17 +619,26 @@ components:
           type: array
           items:
             type: string
+        maintenanceCommissionEnabled:
+          type: boolean
+          example: true
         active:
           type: boolean
           example: true
         createdAt:
           type: string
           format: date-time
-          example: "2026-07-18T18:30:00"
+          example: "2026-07-19T19:30:00"
 
     BankMovementResponse:
       type: object
-      required: [id, productId, movementType, amount, balanceAfterMovement, createdAt]
+      required:
+        - id
+        - productId
+        - movementType
+        - amount
+        - balanceAfterMovement
+        - createdAt
       properties:
         id:
           type: string
@@ -478,11 +659,14 @@ components:
         createdAt:
           type: string
           format: date-time
-          example: "2026-07-18T18:35:00"
+          example: "2026-07-19T19:35:00"
 
     ProductBalanceResponse:
       type: object
-      required: [productId, balance, availableBalance]
+      required:
+        - productId
+        - balance
+        - availableBalance
       properties:
         productId:
           type: string
@@ -496,9 +680,76 @@ components:
           format: decimal
           example: 2500.00
 
+    ProductMovementSummaryResponse:
+      type: object
+      required:
+        - productType
+        - movementCount
+        - totalDeposits
+        - totalWithdrawals
+        - totalCreditPayments
+        - totalCreditCardConsumptions
+        - totalCommissions
+      properties:
+        productType:
+          $ref: '#/components/schemas/ProductType'
+        movementCount:
+          type: integer
+          format: int64
+          example: 18
+        totalDeposits:
+          type: number
+          format: decimal
+          example: 1500.00
+        totalWithdrawals:
+          type: number
+          format: decimal
+          example: 300.00
+        totalCreditPayments:
+          type: number
+          format: decimal
+          example: 250.00
+        totalCreditCardConsumptions:
+          type: number
+          format: decimal
+          example: 650.00
+        totalCommissions:
+          type: number
+          format: decimal
+          example: 12.50
+
+    TransactionPolicyResponse:
+      type: object
+      required:
+        - freeTransactionLimit
+        - commissionAmount
+      properties:
+        freeTransactionLimit:
+          type: integer
+          format: int32
+          example: 5
+        commissionAmount:
+          type: number
+          format: decimal
+          example: 2.50
+
+    VipPolicyResponse:
+      type: object
+      required:
+        - minimumAverageDailyBalance
+      properties:
+        minimumAverageDailyBalance:
+          type: number
+          format: decimal
+          example: 1000.00
+
     ApiError:
       type: object
-      required: [status, error, messages, timestamp]
+      required:
+        - status
+        - error
+        - messages
+        - timestamp
       properties:
         status:
           type: integer
@@ -512,15 +763,14 @@ components:
           items:
             type: string
           example:
-            - Savings account monthly movement limit exceeded
+            - Amount must be greater than zero
         timestamp:
           type: string
           format: date-time
-          example: "2026-07-18T18:40:00"
+          example: "2026-07-19T19:40:00"
 
   responses:
-
-    MovementCreated:
+    MovementRegistered:
       description: Movement registered successfully
       content:
         application/json:
@@ -544,8 +794,8 @@ components:
             status: 404
             error: Not Found
             messages:
-              - Product not found with id: 68743de0c8315a79eb853f10
-            timestamp: "2026-07-18T18:40:00"
+              - "Product not found with id: 68743de0c8315a79eb853f10"
+            timestamp: "2026-07-19T19:40:00"
 
     InternalServerError:
       description: Unexpected server error
@@ -558,4 +808,4 @@ components:
             error: Internal Server Error
             messages:
               - An unexpected error occurred
-            timestamp: "2026-07-18T18:40:00"
+            timestamp: "2026-07-19T19:40:00"
